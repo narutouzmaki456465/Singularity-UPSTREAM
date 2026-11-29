@@ -40,8 +40,8 @@ jobs:
           LLVM: 1
           LLVM_IAS: 1
         run: |
-          make -j$(nproc) O=out vendor/kona-perf_defconfig
-          make -j$(nproc) O=out
+          make -j2 O=out vendor/kona-perf_defconfig
+          make -j2 O=out
 
       - name: Upload kernel image artifact
         uses: actions/upload-artifact@v4
