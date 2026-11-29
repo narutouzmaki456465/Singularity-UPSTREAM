@@ -12,8 +12,6 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-        with:
-          submodules: recursive
 
       - name: Install build tools and Clang
         run: |
@@ -23,13 +21,13 @@ jobs:
             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
             flex libssl-dev libelf-dev zip curl ca-certificates python3 git
 
-      - name: Ensure KernelSU source is present
+      - name: Ensure KernelSU-Next source is present
         run: |
           if [ ! -f "drivers/kernelsu/Kconfig" ]; then
-            rm -rf drivers/kernelsu
-            git clone --depth=1 https://github.com/tiann/KernelSU.git /tmp/KernelSU
+            rm -rf drivers/kernelsu KernelSU-Next
+            git clone --depth=1 https://github.com/KernelSU-Next/KernelSU-Next.git /tmp/KernelSU-Next
             mkdir -p drivers
-            ln -s /tmp/KernelSU/kernel drivers/kernelsu
+            ln -s /tmp/KernelSU-Next/kernel drivers/kernelsu
           fi
 
       - name: Build kernel
