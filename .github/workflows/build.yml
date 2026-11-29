@@ -12,6 +12,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Install build tools and Clang
         run: |
@@ -19,7 +21,16 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential ccache clang lld llvm \
             gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
-            flex libssl-dev libelf-dev zip curl ca-certificates python3
+            flex libssl-dev libelf-dev zip curl ca-certificates python3 git
+
+      - name: Ensure KernelSU source is present
+        run: |
+          if [ ! -f "drivers/kernelsu/Kconfig" ]; then
+            rm -rf drivers/kernelsu
+            git clone --depth=1 https://github.com/tiann/KernelSU.git /tmp/KernelSU
+            mkdir -p drivers
+            ln -s /tmp/KernelSU/kernel drivers/kernelsu
+          fi
 
       - name: Build kernel
         env:
