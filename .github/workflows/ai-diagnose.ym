@@ -1,0 +1,44 @@
+name: AI Build Error Doctor
+
+on:
+  workflow_run:
+    workflows: ["Build SM8250 Kernel"]
+    types: [completed]
+
+permissions:
+  actions: read
+  issues: write
+  models: read
+
+jobs:
+  diagnose:
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Extract error and ask GitHub AI
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh run view "$RUN_ID" --repo "$REPO" --log-failed | grep -B 3 -A 12 -i "error:" | tail -n 80 > error_snippet.txt || true
+          if [ ! -s error_snippet.txt ]; then
+            gh run view "$RUN_ID" --repo "$REPO" --log-failed | tail -n 80 > error_snippet.txt
+          fi
+
+          PROMPT="You are an Android Linux 4.19 SM8250 kernel build expert. Diagnose this GitHub Actions failure and give the exact file path and code/YAML fix:\n\n$(cat error_snippet.txt)"
+
+          jq -n --arg p "$PROMPT" '{
+            model: "openai/gpt-4o-mini",
+            messages: [{role: "user", content: $p}]
+          }' > payload.json
+
+          curl -s -X POST "https://models.github.ai/inference/chat/completions" \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d @payload.json | jq -r '.choices[0].message.content' > fix.md
+
+          gh issue create \
+            --repo "$REPO" \
+            --title "Build Failed (Run #$RUN_ID) — AI Fix" \
+            --body-file fix.md
