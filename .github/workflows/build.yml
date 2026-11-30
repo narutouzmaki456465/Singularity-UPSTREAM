@@ -30,6 +30,12 @@ jobs:
             ln -s /tmp/KernelSU-Next/kernel drivers/kernelsu
           fi
 
+      - name: Patch schgm-flash.c include
+        run: |
+          if [ -f "drivers/power/supply/qcom/schgm-flash.c" ] && ! grep -q '"smb5-lib.h"' drivers/power/supply/qcom/schgm-flash.c; then
+            sed -i '1i #include "smb5-lib.h"' drivers/power/supply/qcom/schgm-flash.c
+          fi
+
       - name: Build kernel
         env:
           ARCH: arm64
