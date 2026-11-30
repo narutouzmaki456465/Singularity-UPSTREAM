@@ -25,7 +25,7 @@ jobs:
         run: |
           if [ ! -f "drivers/kernelsu/Kconfig" ]; then
             rm -rf drivers/kernelsu KernelSU-Next
-            git clone --depth=1 https://github.com/KernelSU-Next/KernelSU-Next.git /tmp/KernelSU-Next
+            git clone --depth=1 -b legacy https://github.com/KernelSU-Next/KernelSU-Next.git /tmp/KernelSU-Next
             mkdir -p drivers
             ln -s /tmp/KernelSU-Next/kernel drivers/kernelsu
           fi
