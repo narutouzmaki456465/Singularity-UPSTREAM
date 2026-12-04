@@ -1,0 +1,67 @@
+name: Build SM8250 Kernel
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "**" ]
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build tools and Clang
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache clang lld llvm \
+            gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu \
+            flex libssl-dev libelf-dev zip curl ca-certificates python3 git
+
+      - name: Ensure KernelSU-Next source is present
+        run: |
+          if [ ! -f "drivers/kernelsu/Kconfig" ]; then
+            rm -rf drivers/kernelsu KernelSU-Next
+            git clone --depth=1 -b legacy https://github.com/KernelSU-Next/KernelSU-Next.git /tmp/KernelSU-Next
+            mkdir -p drivers
+            ln -s /tmp/KernelSU-Next/kernel drivers/kernelsu
+          fi
+
+      - name: Patch schgm-flash.c include
+        run: |
+          if [ -f "drivers/power/supply/qcom/schgm-flash.c" ] && ! grep -q '"smb5-lib.h"' drivers/power/supply/qcom/schgm-flash.c; then
+            sed -i '1i #include "smb5-lib.h"' drivers/power/supply/qcom/schgm-flash.c
+          fi
+
+      - name: Build kernel
+        env:
+          ARCH: arm64
+          SUBARCH: arm64
+          CC: clang
+          LD: ld.lld
+          AR: llvm-ar
+          NM: llvm-nm
+          OBJCOPY: llvm-objcopy
+          OBJDUMP: llvm-objdump
+          READELF: llvm-readelf
+          STRIP: llvm-strip
+          CLANG_TRIPLE: aarch64-linux-gnu-
+          CROSS_COMPILE: aarch64-linux-gnu-
+          LLVM: 1
+          LLVM_IAS: 1
+          KCFLAGS: "-Wno-error"
+        run: |
+          make -j1 O=out vendor/kona-perf_defconfig
+          make -j1 O=out
+
+      - name: Upload kernel image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: oneplus8t-kernel-image
+          path: |
+            out/arch/arm64/boot/Image.gz-dtb
+            out/arch/arm64/boot/Image.gz
+          if-no-files-found: warn
